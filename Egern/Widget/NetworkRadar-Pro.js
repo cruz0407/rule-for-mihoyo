@@ -14,7 +14,7 @@
  * - LOCAL_POLICY：本地网络检测策略，默认 DIRECT。路由器有透明代理时可设为具体策略名
  *
  * ✨ Pro 增强项（相比原版）：
- * - 纯净度：ipapi.is abuser_score + proxycheck.io/proxy/vpn/tor + ip-api hosting 多源交叉验证
+ * - IP 评分：Net.Coffee 信任分、场景评估与人机比例
  * - Netflix：双 title ID（81280792 + 70143836）+ Popcorn 状态识别
  * - Disney+：location 重定向精确检测
  * - TikTok：页面 region 字段解析
@@ -30,7 +30,7 @@
 
 // ── 模块级测速缓存（Egern JS 上下文在 Widget 刷新间保持） ──────────
 let latencyCache = null;
-let purityCache = null;
+
 
 export default async function (ctx) {
   const env = ctx.env || {};
@@ -1009,78 +1009,6 @@ export default async function (ctx) {
     return parseProxyCheck(result.data, target);
   }
 
-  async function getIPApiFull(ip) {
-    const target = clean(ip);
-    try {
-      const query = target ? "?q=" + encodeURIComponent(target) : "";
-      const separator = query ? "&" : "?";
-      const res = await ctx.http.get(
-        "https://api.ipapi.is/" + query + separator + "_=" + Date.now(),
-        requestOptions({ timeout: 4000 })
-      );
-      if (res.status >= 200 && res.status < 400) {
-        const data = JSON.parse(await res.text());
-        const company = data.company || {};
-        const security = data.security || {};
-        const connection = data.connection || {};
-        const parsedAbuser = parseAbuserScore(company.abuser_score);
-        return {
-          ok: true,
-          ip: clean(data.ip || data.query || target),
-          abuserScore: parsedAbuser.percent,
-          abuserLevel: parsedAbuser.level,
-          abuserLabel: parsedAbuser.label,
-          isDatacenter: Boolean(security.is_datacenter || company.is_datacenter),
-          isProxy: Boolean(security.is_proxy || security.proxy),
-          isVpn: Boolean(security.is_vpn || security.vpn),
-          isTor: Boolean(security.is_tor || security.tor),
-          isMobile: Boolean(connection.mobile || connection.is_mobile),
-          isAbuser: Boolean(security.is_abuser),
-          companyType: clean(company.type),
-          companyName: clean(company.name),
-          asnName: clean(data.asn && data.asn.name)
-        };
-      }
-    } catch (_) {}
-    return emptyIPApiRisk();
-  }
-
-  async function getIPPureInfo() {
-    const cacheKey = POLICY || "__default__";
-    const nowValue = Date.now();
-    if (purityCache && purityCache.key === cacheKey && purityCache.expiresAt > nowValue && purityCache.data) {
-      return Object.assign({}, purityCache.data, { cached: true });
-    }
-
-    try {
-      const res = await ctx.http.get(
-        "https://my.ippure.com/v1/info?_=" + nowValue,
-        requestOptions({ timeout: 3500 })
-      );
-      if (res.status >= 200 && res.status < 400) {
-        const data = JSON.parse(await res.text());
-        const risk = normalizeRiskScore(data.fraudScore);
-        const result = {
-          ok: risk !== null,
-          ip: clean(data.ip),
-          risk: risk,
-          purity: risk === null ? null : Math.round(100 - risk),
-          residential: typeof data.isResidential === "boolean" ? data.isResidential : null,
-          country: clean(data.country),
-          countryCode: countryCode(data.countryCode),
-          city: clean(data.city),
-          cached: false,
-          mismatch: false
-        };
-        if (result.ok) {
-          purityCache = { key: cacheKey, expiresAt: nowValue + 10 * 60 * 1000, data: result };
-        }
-        return result;
-      }
-    } catch (_) {}
-    return emptyIPPureRisk();
-  }
-
   // ── ipapi.co ISP  // ── ipapi.co ISP 查询（B 文件验证此源最准） ──────────────────────────
   async function getIPApiCoOrg(ip) {
     const target = clean(ip);
@@ -1342,8 +1270,6 @@ export default async function (ctx) {
     proxyLatency,
     localLatency,
     quic,
-    apiFullData,
-    ippureData,
     media,
     ai
   ] = await Promise.all([
@@ -1353,8 +1279,6 @@ export default async function (ctx) {
     getProxyLatency(),
     getLocalLatency(),
     getQuic(),
-    getIPApiFull(""),
-    getIPPureInfo(),
 
     Promise.all([
       testService("netflix", "Netflix", "netflix", C.netflix, "", mediaPolicyMap.netflix),
@@ -1380,35 +1304,6 @@ export default async function (ctx) {
     const ipapiCoOrg = await getIPApiCoOrg(exit.ip);
     if (ipapiCoOrg && ipapiCoOrg.length >= 3) {
       exit.isp = ipapiCoOrg;
-    }
-  }
-
-  // ── 修正 apiFullData 的 IP ────────────────────────────────────────────
-  if (
-    exit.ip &&
-    exit.ip !== "\u672a\u8bc6\u522b" &&
-    (!apiFullData.ok || (apiFullData.ip && apiFullData.ip !== exit.ip))
-  ) {
-    apiFullData = await getIPApiFull(exit.ip);
-  }
-
-  if (
-    ippureData.ok &&
-    ippureData.ip &&
-    exit.ip &&
-    exit.ip !== "\u672a\u8bc6\u522b" &&
-    ippureData.ip.includes(":") === exit.ip.includes(":") &&
-    ippureData.ip !== exit.ip
-  ) {
-    purityCache = null;
-    ippureData = await getIPPureInfo();
-    if (
-      ippureData.ok &&
-      ippureData.ip &&
-      ippureData.ip.includes(":") === exit.ip.includes(":") &&
-      ippureData.ip !== exit.ip
-    ) {
-      ippureData = Object.assign({}, ippureData, { ok: false, mismatch: true });
     }
   }
 
@@ -1443,17 +1338,12 @@ export default async function (ctx) {
   const nat = detectNAT(localIP, exit.ip);
   const mediaPassed = media.filter(function(item) { return item.ok; }).length;
   const aiPassed = ai.filter(function(item) { return item.ok; }).length;
-  const purityRating = calculatePurityRating(
-    ippureData,
-    apiFullData,
-    exit.proxyCheck || emptyProxyCheckRisk(),
-    exit
-  );
+  const rating = await coffeeRating(exit.ip, getJSON);
   const nodeProfile = {
     countryCode: exit.countryCode || "",
     city: clean(exit.city) || clean(exit.country) || "\u672a\u77e5\u5730\u533a",
-    typeLabel: purityRating.ipType.compactLabel,
-    typeTone: purityRating.ipType.tone
+    typeLabel: rating.type,
+    typeTone: rating.tone
   };
 
   const proxyLatencyColor = proxyLatency.ok
@@ -2382,91 +2272,13 @@ export default async function (ctx) {
   }
 
   function footer() {
-    const gradeTone = purityTone(purityRating.tone);
-    const gradeFill = purityRating.tone === "green" ? C.greenSoft :
-      purityRating.tone === "amber" ? C.amberSoft :
-      purityRating.tone === "red" ? C.redSoft : C.tileBg;
-    const riskTone = purityRating.riskLabel.includes("\u9ad8") ? C.red :
-      purityRating.riskLabel.includes("\u4e2d") ? C.amber :
-      purityRating.available ? C.green : C.muted;
-    const riskFill = purityRating.riskLabel.includes("\u9ad8") ? C.redSoft :
-      purityRating.riskLabel.includes("\u4e2d") ? C.amberSoft :
-      purityRating.available ? C.greenSoft : C.tileBg;
-    const sourceTone = !purityRating.available ? C.muted : purityRating.estimated ? C.amber : C.blue;
-    const sourceFill = !purityRating.available ? C.tileBg : purityRating.estimated ? C.amberSoft : C.blueSoft;
-    const scoreText = purityRating.available
-      ? purityRating.gradeLabel + " \u00b7 " + purityRating.score + "\u5206"
-      : "\u5f85\u6838\u9a8c";
-    const ippureValue = purityRating.ippureScore === null ? "--" : purityRating.ippureScore + "/100";
-    const ippureTone = purityRating.ippureScore === null ? "muted" :
-      purityRating.ippureScore >= 80 ? "green" :
-      purityRating.ippureScore >= 50 ? "amber" : "red";
-    const abuserLower = clean(purityRating.abuserLabel).toLowerCase();
-    const abuserTone = purityRating.abuserLabel === "--" ? "muted" :
-      abuserLower.includes("high") ? "red" :
-      (abuserLower.includes("elevated") || abuserLower.includes("moderate")) ? "amber" : "green";
-    const proxyCheckRisk = purityRating.raw && purityRating.raw.proxycheckRisk !== null
-      ? Math.round(purityRating.raw.proxycheckRisk)
-      : null;
-    const proxyCheckValue = proxyCheckRisk === null ? "--" : "\u98ce\u9669 " + proxyCheckRisk;
-    const proxyCheckTone = proxyCheckRisk === null ? "muted" :
-      proxyCheckRisk <= 25 ? "green" :
-      proxyCheckRisk < 60 ? "amber" : "red";
-    const proxyCheckData = exit.proxyCheck || emptyProxyCheckRisk();
-    const exitFlags = exit.flags || {};
-    const proxyFlag = Boolean(apiFullData.isProxy || proxyCheckData.isProxy || exitFlags.proxy);
-    const vpnFlag = Boolean(apiFullData.isVpn || proxyCheckData.isVpn || exitFlags.vpn);
-    const torFlag = Boolean(apiFullData.isTor || proxyCheckData.isTor || exitFlags.tor);
-    const flagsValue = (proxyFlag ? "\u6709" : "\u5426") + " / " +
-      (vpnFlag ? "\u6709" : "\u5426") + " / " +
-      (torFlag ? "\u6709" : "\u5426");
-    const flagsTone = torFlag ? "red" : (proxyFlag || vpnFlag) ? "amber" : "green";
-    const headerStatus = row(
-      [
-        pill(scoreText, gradeTone, gradeFill, { padding: [1, 3] }),
-        pill(purityRating.riskLabel, riskTone, riskFill, { padding: [1, 3] }),
-        pill(purityRating.sourceLabel, sourceTone, sourceFill, { padding: [1, 3] })
-      ],
-      { gap: 2, alignItems: "center" }
-    );
-
-    return card(
-      [
-        sectionTitle(
-          "shield.checkerboard",
-          "IP \u7eaf\u51c0\u5ea6",
-          headerStatus,
-          gradeTone
-        ),
-        row(
-          [
-            footerInlineMetric("checkmark.shield.fill", "IPPure", ippureValue, ippureTone, {
-              style: { flex: 0.95 }
-            }),
-            footerInlineMetric("shield.checkerboard", "ProxyCheck", proxyCheckValue, proxyCheckTone, {
-              labelMinScale: 0.42,
-              style: { flex: 1.05 }
-            }),
-            footerInlineMetric("exclamationmark.shield.fill", "Abuser", purityRating.abuserLabel, abuserTone, {
-              style: { flex: 0.95 }
-            }),
-            footerInlineMetric(
-              "flag.fill",
-              "Proxy/VPN/Tor",
-              flagsValue,
-              flagsTone,
-              {
-                labelMinScale: 0.34,
-                valueMinScale: 0.55,
-                style: { flex: 1.25 }
-              }
-            )
-          ],
-          { height: 19, gap: 2, alignItems: "center" }
-        )
-      ],
-      { height: 45, padding: [5, 6], gap: 4 }
-    );
+    const metrics = rating.scenes ? ['tiktok', 'social', 'ai'].map((key, index) => {
+      const item = rating.scenes[key];
+      return footerInlineMetric('circle.fill', ['TikTok','社交','AI'][index], item.score + '/10 ' + item.verdict, item.blocked ? 'red' : item.score >= 8 ? 'green' : 'amber');
+    }) : [text(rating.reason, 7, 'medium', C.muted)];
+    metrics.push(footerInlineMetric('person.fill', rating.humanLabel, rating.human, 'blue'));
+    return card([sectionTitle('shield.checkerboard', 'IP 评分', pill(rating.summary, purityTone(rating.tone), C.tileBg), purityTone(rating.tone)),
+      row(metrics, { height: 19, gap: 2, alignItems: 'center' })], { height: 45, padding: [5,6], gap: 4 });
   }
 
   const dashboard = col(
@@ -4628,173 +4440,86 @@ function emptyProxyCheckRisk() {
   };
 }
 
-function resolvePurityIPType(ippure, ipapi, exit) {
-  const pure = ippure || emptyIPPureRisk();
-  const api = ipapi || emptyIPApiRisk();
-  const flags = (exit && exit.flags) || {};
-  const kind = clean(exit && exit.kind);
+// Net.Coffee IP page v2 (20260917i): trust comes from lookup; scenario and traffic rules run locally.
+function ccZh2(cc,fb){cc=(cc||'').toUpperCase();if(!cc)return fb||'';if(cc==='TW')return'台湾省';if(cc==='HK')return'香港';if(cc==='MO')return'澳门';try{var n=new Intl.DisplayNames(['zh-CN'],{type:'region'}).of(cc);if(n&&n!==cc)return n;}catch(e){}return fb||cc;}
+function roundHalfUp(x){return Math.floor(x+0.5);}
+function tierOf(s){s=Number(s);if(!isFinite(s))return{text:'-',cls:'neutral'};if(s>=95)return{text:'极度纯净',cls:'safe'};if(s>=80)return{text:'纯净',cls:'safe'};if(s>=50)return{text:'良好',cls:'info'};if(s>=25)return{text:'中性',cls:'warn'};return{text:'可疑',cls:'danger'};}
 
-  if (pure.ok && pure.residential === true) {
-    return { type: "residential", label: "\u4f4f\u5b85IP", compactLabel: "\ud83c\udfe0 \u4f4f\u5b85", tone: "green", source: "IPPure" };
+/* ---------- 适用场景评估 ---------- */
+var REGION={
+  tiktok:{block:['CN','HK','IN','IR','AF','KP','JO','SO','SN','KG','UZ'],partial:[]},
+  social:{block:['CN','IR','KP','TM'],partial:['RU','MM']},
+  ai:{block:['CN','RU','BY','IR','KP','CU','SY','AF'],partial:['HK','MO','VE','MM']}
+};
+var NOTE={
+  tiktok:{HK:'香港：TikTok 2020 年起退出，不可用',CN:'中国大陆：TikTok 不可用',IN:'印度：TikTok 已封禁'},
+  social:{RU:'俄罗斯：Instagram / Facebook / X 封锁，YouTube 限速',MM:'缅甸：Facebook 封锁',CN:'中国大陆：海外主流社媒不可用'},
+  ai:{HK:'香港：ChatGPT ✗ · Claude ✗ · Gemini ✓',MO:'澳门：ChatGPT ✗ · Claude ✗ · Gemini ✓',CN:'中国大陆：ChatGPT ✗ · Claude ✗ · Gemini ✗',VE:'委内瑞拉：仅 Gemini 可用',MM:'缅甸：仅 Gemini 可用'}
+};
+function regionNote(kind,cc,mode){var m=NOTE[kind]||{};if(m[cc])return m[cc];return ccZh2(cc)+'：'+(mode==='block'?'该地区不可用':'该地区部分可用');}
+function sceneScores(d){
+  var trust=Number(d.trust_score);if(!isFinite(trust))return null;
+  var base=roundHalfUp(trust/10);
+  var cc=(d.countryCode||'').toUpperCase(),reg=(d.registered_country_code||'').toUpperCase();
+  var dc=!!(d.is_datacenter||d.company_type==='hosting'||d.asn_kind==='hosting'||d.asn_kind==='cdn');
+  var native=!!(cc&&reg&&cc===reg),broadcast=!!(cc&&reg&&cc!==reg);
+  var human=!dc&&!d.is_crawler&&!d.is_public_service;
+  var business=(d.company_type||'')==='business';
+  var pv=!!(d.is_proxy||d.is_vpn||d.is_tor);
+  /* 风险信号显式扣分（2026-09-16 用户定稿）：阈值与页面 IP 情报卡各项文案一致 */
+  var intel=d.intelligence||{};
+  /* 风险标记 行是 代理/VPN/Tor/历史滥用/蜜罐/移动蜂窝/爬虫 的派生汇总，不是独立信号；这里只取其中未被其它项覆盖的 历史滥用 */
+  var threats=!!d.is_abuser;
+  var abRaw=parseFloat(intel.abuser_score_raw!=null?intel.abuser_score_raw:d.abuser_score);
+  var abPen=0;if(isFinite(abRaw)){abPen=abRaw>0.05?2:abRaw>0.025?1:abRaw>0.01?0.5:0;}else{var lv=String(intel.abuser_level||'').toLowerCase();abPen=(lv==='high'||lv==='very_high'||lv==='veryhigh')?2:lv==='elevated'?1:0;}
+  var hpRaw=(intel.rep_threat!=null&&intel.rep_threat!=='')?intel.rep_threat:intel.httpbl_threat;var hp=Number(hpRaw);var hpPen=(isFinite(hp)&&hp>0)?(hp<=25?1:2):0;
+  var crawler=!!d.is_crawler;
+  var risky=threats||abPen>0||hpPen>0||crawler||pv;
+  function calc(kind){
+    var s=base;if(native)s+=0.5;if(human)s+=0.5;if(business)s-=0.5;if(dc)s-=2;if(broadcast)s-=1;if(kind!=='ai'&&dc)s-=1;if(pv)s-=(kind==='ai'?2:3);
+    if(threats)s-=(kind==='ai'?0.5:1);s-=abPen;s-=hpPen;if(crawler)s-=0.5;
+    s=roundHalfUp(s);if(s<0)s=0;if(s>10)s=10;if(risky&&s>9)s=9;
+    var r=REGION[kind];var blocked=r.block.indexOf(cc)>=0,partial=r.partial.indexOf(cc)>=0;
+    if(blocked)return{score:0,blocked:true,cls:'off',verdict:'地区不可用',note:regionNote(kind,cc,'block')};
+    if(partial&&s>5)s=5;
+    var v,c,tip='';if(partial){v='部分可用';c='warn';}else if(s>=10){v='极佳';c='best';}else if(s>=8){v='推荐';c='good';}else if(s>=5){if(kind==='ai'){v='可以尝试';tip='GPT和Gemini可用，Claude不建议使用';}else{v='可用';tip='仅“可用”，但不代表推荐用于账户运营';}c='warn';}else{v='不推荐';c='warn';}
+    return{score:s,blocked:false,cls:c,verdict:v,note:partial?regionNote(kind,cc,'partial'):'',tip:tip};
   }
-  if (api.isMobile || flags.mobile || kind === "\u79fb\u52a8\u7f51\u7edc") {
-    return { type: "mobile", label: "\u79fb\u52a8\u7f51\u7edc", compactLabel: "\ud83d\udcf1 \u79fb\u52a8", tone: "blue", source: api.isMobile ? "ipapi.is" : "multi" };
-  }
-  if (api.isDatacenter || flags.datacenter || flags.hosting || flags.cloud || kind === "\u5546\u4e1a\u673a\u623f") {
-    return { type: "datacenter", label: "\u5546\u4e1a\u673a\u623f", compactLabel: "\ud83c\udfe2 \u673a\u623f", tone: "amber", source: api.isDatacenter ? "ipapi.is" : "multi" };
-  }
-  if (pure.ok && pure.residential === false) {
-    return { type: "non_residential", label: "\u975e\u4f4f\u5b85IP", compactLabel: "\ud83c\udfe2 \u975e\u4f4f\u5b85", tone: "amber", source: "IPPure" };
-  }
-  if (flags.residential || kind === "\u4f4f\u5b85 IP") {
-    return { type: "residential", label: "\u4f4f\u5b85IP", compactLabel: "\ud83c\udfe0 \u4f4f\u5b85", tone: "green", source: "multi" };
-  }
-  return { type: "unknown", label: "\u672a\u77e5\u5c5e\u6027", compactLabel: "\ud83c\udf10 \u672a\u77e5", tone: "muted", source: "" };
+  return{tiktok:calc('tiktok'),social:calc('social'),ai:calc('ai')};
+}
+function humanEstimate(d){
+  var t=(d.company_type||'').toLowerCase(),k=(d.asn_kind||'').toLowerCase();var h;
+  if(d.is_public_service)h=2;else if(d.is_crawler)h=6;else if(d.is_mobile||k==='mobile')h=93;
+  else if(d.is_datacenter||t==='hosting'||k==='hosting'||k==='cdn')h=18;else if(t==='business')h=65;else h=88;
+  return h;
+}
+function humanAdjust(h,d){
+  if(d.is_tor)h*=0.4;else if(d.is_proxy||d.is_vpn)h*=0.6;
+  if(d.is_crawler)h=Math.min(h,h*0.3+2);if(d.is_abuser)h-=5;
+  return Math.max(1,Math.min(99,h));
 }
 
-function purityGradeInfo(score) {
-  if (score === null || score === undefined) return { grade: "", label: "\u5f85\u6838\u9a8c" };
-  if (score >= 90) return { grade: "S", label: "S\u7ea7" };
-  if (score >= 80) return { grade: "A", label: "A\u7ea7" };
-  if (score >= 65) return { grade: "B", label: "B\u7ea7" };
-  if (score >= 50) return { grade: "C", label: "C\u7ea7" };
-  return { grade: "D", label: "D\u7ea7" };
-}
-
-function calculatePurityRating(ippureData, ipapiData, proxyData, exit) {
-  const ippure = Object.assign(emptyIPPureRisk(), ippureData || {});
-  const ipapi = Object.assign(emptyIPApiRisk(), ipapiData || {});
-  const proxycheck = Object.assign(emptyProxyCheckRisk(), proxyData || {});
-  const exitFlags = (exit && exit.flags) || {};
-  const reasons = [];
-  const sourceCount = [ippure.ok, ipapi.ok, proxycheck.ok].filter(Boolean).length;
-  const ipType = resolvePurityIPType(ippure, ipapi, exit);
-  const ippureRisk = ippure.ok ? normalizeRiskScore(ippure.risk) : null;
-  const ipapiRisk = ipapi.ok ? normalizeRiskScore(ipapi.abuserScore) : null;
-  const proxyRisk = proxycheck.ok ? normalizeRiskScore(proxycheck.risk) : null;
-  let estimated = false;
-  let score = ippureRisk === null ? null : 100 - ippureRisk;
-
-  if (score === null) {
-    const fallback = [];
-    if (ipapiRisk !== null) fallback.push({ risk: ipapiRisk, weight: 0.4 });
-    if (proxyRisk !== null) fallback.push({ risk: proxyRisk, weight: 0.6 });
-    if (fallback.length > 0) {
-      const totalWeight = fallback.reduce(function(sum, item) { return sum + item.weight; }, 0);
-      const weightedRisk = fallback.reduce(function(sum, item) { return sum + item.risk * item.weight; }, 0) / totalWeight;
-      score = 100 - weightedRisk;
-      estimated = true;
-      if (fallback.length === 1) score = Math.min(score, 85);
-    }
+async function coffeeRating(ip, fetchJSON) {
+  const unknown = { summary: 'Net.Coffee · 暂无评分', reason: '场景暂无数据', type: '未知', tone: 'muted', humanLabel: '人类', human: '—' };
+  if (!ip || !/^[0-9a-f:.]+$/i.test(ip)) return unknown;
+  const base = 'https://ip.net.coffee/api/';
+  const valid = d => d && !d.error && !d.is_bogon && typeof d.trust_score === 'number' && Number.isFinite(d.trust_score) && d.trust_score >= 0 && d.trust_score <= 100;
+  let data;
+  for (const path of ['ip/lookup/', 'ipv2/lookup/']) {
+    const res = await fetchJSON(base + path + encodeURIComponent(ip));
+    if (res.ok && valid(res.data)) { data = res.data; break; }
   }
-
-  if (score === null) {
-    return {
-      available: false,
-      estimated: false,
-      score: null,
-      grade: "",
-      gradeLabel: "\u5f85\u6838\u9a8c",
-      riskLabel: "\u6570\u636e\u4e0d\u8db3",
-      tone: "muted",
-      confidence: "none",
-      sourceCount: sourceCount,
-      sourceLabel: "\u5f85\u6838\u9a8c",
-      ipType: ipType,
-      abuserLabel: "--",
-      ippureScore: null,
-      reasons: [],
-      raw: { ippureRisk: ippureRisk, ipapiAbuser: ipapiRisk, proxycheckRisk: proxyRisk }
-    };
-  }
-
-  function deduct(points, code, label, source, severity) {
-    if (!(points > 0)) return;
-    score -= points;
-    reasons.push({ code: code, label: label, source: source, impact: -points, severity: severity || 1 });
-  }
-
-  function capScore(limit, code, label, source, severity) {
-    if (score <= limit) return;
-    const impact = Math.round(score - limit);
-    score = limit;
-    reasons.push({ code: code, label: label, source: source, impact: -impact, cap: limit, severity: severity || 2 });
-  }
-
-  if (!estimated && ipapi.ok) {
-    const level = clean(ipapi.abuserLevel).toLowerCase();
-    if ((ipapiRisk !== null && ipapiRisk >= 70) || level.includes("very high") || level.includes("extremely high")) {
-      deduct(25, "IPAPI_ABUSER_VERY_HIGH", "Abuser Very High", "ipapi.is", 3);
-    } else if ((ipapiRisk !== null && ipapiRisk >= 40) || level === "high" || level.endsWith(" high")) {
-      deduct(15, "IPAPI_ABUSER_HIGH", "Abuser High", "ipapi.is", 3);
-    } else if ((ipapiRisk !== null && ipapiRisk >= 20) || level.includes("elevated") || level.includes("moderate")) {
-      deduct(5, "IPAPI_ABUSER_ELEVATED", "Abuser Elevated", "ipapi.is", 2);
-    }
-  }
-
-  if (!estimated && proxyRisk !== null) {
-    if (proxyRisk >= 80) deduct(20, "PROXYCHECK_RISK_VERY_HIGH", "Proxy Risk " + Math.round(proxyRisk), "proxycheck.io", 3);
-    else if (proxyRisk >= 60) deduct(12, "PROXYCHECK_RISK_HIGH", "Proxy Risk " + Math.round(proxyRisk), "proxycheck.io", 2);
-    else if (proxyRisk >= 40) deduct(5, "PROXYCHECK_RISK_MEDIUM", "Proxy Risk " + Math.round(proxyRisk), "proxycheck.io", 1);
-  }
-
-  const ipapiProxyVpn = Boolean(ipapi.isProxy || ipapi.isVpn);
-  const proxycheckProxyVpn = Boolean(proxycheck.isProxy || proxycheck.isVpn);
-  const aggregateProxyVpn = Boolean(exitFlags.proxy || exitFlags.vpn);
-  let proxyVpnHits = Number(ipapiProxyVpn) + Number(proxycheckProxyVpn);
-  if (proxyVpnHits === 0 && aggregateProxyVpn) proxyVpnHits = 1;
-  if (proxyVpnHits >= 2) capScore(50, "PROXY_VPN_MULTI_SOURCE", "Proxy/VPN \u591a\u6e90\u547d\u4e2d", "multi", 3);
-  else if (proxyVpnHits === 1) capScore(65, "PROXY_VPN_SINGLE_SOURCE", "Proxy/VPN \u6807\u8bb0", ipapiProxyVpn ? "ipapi.is" : proxycheckProxyVpn ? "proxycheck.io" : "multi", 2);
-
-  const hasAbuser = Boolean(ipapi.isAbuser || proxycheck.isAbuser || exitFlags.abuser);
-  const hasTor = Boolean(ipapi.isTor || proxycheck.isTor || exitFlags.tor);
-  if (hasAbuser) {
-    capScore(25, "ABUSER_CONFIRMED", "Abuser \u660e\u786e\u547d\u4e2d", ipapi.isAbuser ? "ipapi.is" : proxycheck.isAbuser ? "proxycheck.io" : "multi", 4);
-  }
-  if (hasTor) {
-    capScore(10, "TOR_CONFIRMED", "Tor \u51fa\u53e3", ipapi.isTor ? "ipapi.is" : proxycheck.isTor ? "proxycheck.io" : "multi", 4);
-  }
-
-  score = Math.max(0, Math.min(100, Math.round(score)));
-  reasons.sort(function(a, b) {
-    return (b.severity - a.severity) || (Math.abs(b.impact) - Math.abs(a.impact));
-  });
-
-  const grade = purityGradeInfo(score);
-  let riskLabel = "\u6781\u4f4e\u98ce\u9669";
-  if (hasTor) riskLabel = "\u6781\u9ad8\u98ce\u9669";
-  else if (hasAbuser || score < 35) riskLabel = "\u9ad8\u98ce\u9669";
-  else if (score < 65) riskLabel = "\u4e2d\u7b49\u98ce\u9669";
-  else if (score < 80) riskLabel = "\u4e2d\u4f4e\u98ce\u9669";
-  else if (score < 90) riskLabel = "\u4f4e\u98ce\u9669";
-
-  const tone = score >= 80 ? "green" : score >= 50 ? "amber" : "red";
-  let confidence = "low";
-  if (sourceCount >= 3 && ippure.ok) confidence = "high";
-  else if (sourceCount >= 2) confidence = "medium";
-  const sourceLabel = ippure.ok
-    ? sourceCount >= 2 ? sourceCount + "\u6e90" : "IPPure"
-    : "\u4f30\u7b97\u00b7" + sourceCount + "\u6e90";
-  const abuserLabel = clean(ipapi.abuserLabel || ipapi.abuserLevel) ||
-    (ipapiRisk === null ? "--" : Math.round(ipapiRisk) + "%");
-
-  return {
-    available: true,
-    estimated: estimated,
-    score: score,
-    grade: grade.grade,
-    gradeLabel: grade.label,
-    riskLabel: riskLabel,
-    tone: tone,
-    confidence: confidence,
-    sourceCount: sourceCount,
-    sourceLabel: sourceLabel,
-    ipType: ipType,
-    abuserLabel: abuserLabel,
-    ippureScore: ippureRisk === null ? null : Math.round(100 - ippureRisk),
-    reasons: reasons,
-    raw: { ippureRisk: ippureRisk, ipapiAbuser: ipapiRisk, proxycheckRisk: proxyRisk }
-  };
+  if (!data) return unknown;
+  const tier = tierOf(data.trust_score);
+  const kind = { hosting:'机房', mobile:'移动', residential:'住宅', backbone:'骨干网', isp:'运营商', cdn:'CDN', business:'商业', mixed:'混合' };
+  const radar = data.asn && await fetchJSON(base + 'ipv2/radar/' + encodeURIComponent(data.asn));
+  const measured = radar && radar.ok && radar.data && radar.data.ok && Number.isFinite(radar.data.human);
+  return { summary: 'Net.Coffee · ' + data.trust_score + '分 · ' + tier.text,
+    type: data.is_public_service ? '公共服务' : data.is_datacenter ? '机房' : kind[data.asn_kind] || '未知',
+    tone: {safe:'green',info:'blue',warn:'amber',danger:'red'}[tier.cls],
+    scenes: ip.includes(':') || data.is_public_service ? null : sceneScores(data),
+    reason: data.is_public_service ? '公共服务 · 不评估场景' : 'IPv6 · 暂不评估场景',
+    humanLabel: measured ? '人类' : '人类估算', human: humanAdjust(measured ? radar.data.human : humanEstimate(data), data).toFixed(1) + '%' };
 }
 
 function toneColor(tone, colors) {
