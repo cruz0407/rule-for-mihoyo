@@ -1,0 +1,279 @@
+# Stash 配置
+# 基于 iKeLee 的 mihomo 配置（2025-10-04）修改
+# CRUZ 修改 / 2026-12-11
+mode: rule
+log-level: info
+ipv6: true
+
+# DNS模块
+dns:
+  enable: true
+  follow-rule: true
+  ipv6: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+  - "rule-set:fake-ip-filter"
+  - '+.lan'
+  - '+.local'
+  - '+.home.arpa'
+  - '*.msftconnecttest.com'
+  - '*.msftncsi.com'
+  fallback:
+  - https://1.1.1.1/dns-query   # Cloudflare
+  - https://dns.google/dns-query   # Google
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+    ipcidr:
+      - 240.0.0.0/4
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:
+    - https://doh.pub/dns-query
+  nameserver:
+    - https://doh.pub/dns-query
+    - https://dns.alidns.com/dns-query
+
+
+# 锚点 - 节点订阅的参数 [每 24 小时更新订阅,每 15 分钟健康检查]
+NodeParam: &NodeParam {type: http, interval: 86400, health-check: {enable: true, url: 'http://www.google.com/blank.html', interval: 900}}
+
+# 锚点 - 节点订阅
+proxy-providers: 
+  Airport1:
+    url: '机场链接1'
+    path: ./providers/Airport1.yaml
+    <<: *NodeParam
+
+# 节点信息
+#proxies:
+#  - {name: 直连, type: direct}
+
+# 锚点 - 节点筛选组
+FilterHK: &FilterHK '^(?=.*((?i)🇭🇰|香港|(\b(HK|HKG|Hong)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|福利|Anycast|🎮|(\b(GAME)\b))).*$'
+FilterTW: &FilterTW '^(?=.*((?i)🇹🇼|台湾|(\b(TW|TWN|Tai|Taiwan)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|福利|Anycast|🎮|(\b(GAME)\b))).*$'
+FilterJP: &FilterJP '^(?=.*((?i)🇯🇵|日本|川日|东京|大阪|泉日|埼玉|(\b(JP|JPN|Japan)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|福利|Anycast|🎮|(\b(GAME)\b))).*$'
+FilterKR: &FilterKR '^(?=.*((?i)🇰🇷|韩国|韓|首尔|(\b(KR|KOR|Korea)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|福利|Anycast|🎮|(\b(GAME)\b))).*$'
+FilterSG: &FilterSG '^(?=.*((?i)🇸🇬|新加坡|广新|狮|(\b(SG|SGP|Singapore)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|福利|Anycast|🎮|(\b(GAME)\b))).*$'
+FilterUS: &FilterUS '^(?=.*((?i)🇺🇸|美国|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|(\b(US|USA|United States)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|福利|Anycast|🎮|(\b(GAME)\b))).*$'
+FilterAll: &FilterAll '^(?=.*(.))(?!.*((?i)群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|超时|收藏|福利|邀请|好友|(\b(USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author)(\d+)?\b|(\d{4}-\d{2}-\d{2}|\dG)))).*$'
+
+# 策略组参数锚点
+# 锚点 - 智选参数 [按真实流量表现选路]
+Smartselect: &Smartselect {type: smart, include-all: true}
+
+
+# 策略组
+proxy-groups: 
+  - {name: 🚀 节点选择, type: select, proxies: [⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选,🔧 手动选择]}
+  - {name: 📹 YouTube, type: select, proxies: [🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 📺 Bilibili, type: select, proxies: [DIRECT,⏱香港智选,⏱台湾智选]}
+  - {name: 🎥 Netflix, type: select, proxies: [🚀 节点选择,🔧 手动选择,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 🤖 AI, type: select, proxies: [⏱美国智选,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选]}
+  - {name: 🚂 Steam, type: select, proxies: [🚀 节点选择,DIRECT,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 📲 Telegram, type: select, proxies: [🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 📡 GitHub, type: select, proxies: [⏱美国智选,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选]}
+  - {name: 🍎 Apple, type: select, proxies: [DIRECT,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 🪟 Microsoft, type: select, proxies: [DIRECT,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 🚫 广告拦截, type: select, proxies: [REJECT,DIRECT]}
+  - {name: 🐟 漏网之鱼, type: select, proxies: [🚀 节点选择,DIRECT,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 🔧 手动选择, type: select, include-all-providers: true, filter: *FilterAll}
+# 智选策略组
+  - {name: ⏱香港智选, <<: *Smartselect, filter: *FilterHK}
+  - {name: ⏱台湾智选, <<: *Smartselect, filter: *FilterTW}
+  - {name: ⏱日本智选, <<: *Smartselect, filter: *FilterJP}
+  - {name: ⏱韩国智选, <<: *Smartselect, filter: *FilterKR}
+  - {name: ⏱新加坡智选, <<: *Smartselect, filter: *FilterSG}
+  - {name: ⏱美国智选, <<: *Smartselect, filter: *FilterUS}
+  - {name: ⏱全球智选, <<: *Smartselect, filter: *FilterAll}
+
+# 订阅规则
+rule-anchor:
+  domain: &domain {type: http, interval: 3600, behavior: domain, format: text}
+  mrsdomain: &mrsdomain {type: http, interval: 86400, behavior: domain, format: mrs}
+  mrsipcidr: &mrsipcidr {type: http, interval: 86400, behavior: ipcidr, format: mrs}
+
+rule-providers:
+  fake-ip-filter:
+    type: http
+    behavior: domain
+    format: mrs
+    path: ./rules/fakeip-filter.mrs
+    url: "https://github.com/DustinWin/ruleset_geodata/releases/download/mihomo-ruleset/fakeip-filter.mrs"
+    interval: 86400
+
+  Directforown:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rules/Directforown.yaml
+    url: "https://github.com/cruz0407/rule-for-mihoyo/raw/refs/heads/main/Directforown.yaml"
+    interval: 86400
+
+  Direct_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/Direct_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Direct/Direct_OCD_Domain.mrs'
+
+  anti-ad_Domain:
+    <<: *mrsdomain
+    path: './rules/anti-ad.mrs'
+    url: 'https://anti-ad.net/mihomo.mrs'
+
+  YouTube_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/YouTube_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/YouTube/YouTube_OCD_Domain.mrs'
+
+  YouTube_OCD_IP:
+    <<: *mrsipcidr
+    path: './rules/YouTube_OCD_IP.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/YouTube/YouTube_OCD_IP.mrs'
+
+  BiliBili_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/BiliBili_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/BiliBili/BiliBili_OCD_Domain.mrs'
+
+  BiliBili_OCD_IP:
+    <<: *mrsipcidr
+    path: './rules/BiliBili_OCD_IP.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/BiliBili/BiliBili_OCD_IP.mrs'
+
+  ai:
+    type: http
+    behavior: domain
+    format: mrs
+    path: ./rules/ai.mrs
+    url: "https://github.com/DustinWin/ruleset_geodata/releases/download/mihomo-ruleset/ai.mrs"
+    interval: 86400
+
+  ai_custom:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rules/ai_custom.yaml
+    url: "https://github.com/cruz0407/rule-for-mihoyo/raw/refs/heads/main/ai_custom.yaml"
+    interval: 86400
+
+  GitHub_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/GitHub_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/GitHub/GitHub_OCD_Domain.mrs'
+
+  Steam_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/Steam_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Steam/Steam_OCD_Domain.mrs'
+
+  SteamCN_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/SteamCN_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/SteamCN/SteamCN_OCD_Domain.mrs'
+
+  Netflix_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/Netflix_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Netflix/Netflix_OCD_Domain.mrs'
+
+  Netflix_OCD_IP:
+    <<: *mrsipcidr
+    path: './rules/Netflix_OCD_IP.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Netflix/Netflix_OCD_IP.mrs'
+
+  Telegram_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/Telegram_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Telegram/Telegram_OCD_Domain.mrs'
+
+  Telegram_OCD_IP:
+    <<: *mrsipcidr
+    path: './rules/Telegram_OCD_IP.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Telegram/Telegram_OCD_IP.mrs'
+
+  Apple_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/Apple_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Apple/Apple_OCD_Domain.mrs'
+
+  Apple_OCD_IP:
+    <<: *mrsipcidr
+    path: './rules/Apple_OCD_IP.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Apple/Apple_OCD_IP.mrs'
+
+  Microsoft_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/Microsoft_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Microsoft/Microsoft_OCD_Domain.mrs'
+
+  Global_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/Global_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Global/Global_OCD_Domain.mrs'
+
+  Global_OCD_IP:
+    <<: *mrsipcidr
+    path: './rules/Global_OCD_IP.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Global/Global_OCD_IP.mrs'
+    
+  ChinaMax_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/ChinaMax_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/ChinaMax/ChinaMax_OCD_Domain.mrs'
+
+  ChinaMax_OCD_IP:
+    <<: *mrsipcidr
+    path: './rules/ChinaMax_OCD_IP.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/ChinaMax/ChinaMax_OCD_IP.mrs'
+
+  Download_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/Download_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Download/Download_OCD_Domain.mrs'   
+
+  LAN_OCD_Domain:
+    <<: *mrsdomain
+    path: './rules/Lan_OCD_Domain.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Lan/Lan_OCD_Domain.mrs'
+  
+  LAN_OCD_IP:
+    <<: *mrsipcidr
+    path: './rules/Lan_OCD_IP.mrs'
+    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/Lan/Lan_OCD_IP.mrs'
+
+
+# 规则指向
+rules:
+  ### 非 IP 类规则
+  - RULE-SET, Directforown, DIRECT
+  - RULE-SET, Direct_OCD_Domain, DIRECT
+  - RULE-SET, anti-ad_Domain, 🚫 广告拦截
+  - RULE-SET, YouTube_OCD_Domain, 📹 YouTube
+  - RULE-SET, BiliBili_OCD_Domain, 📺 Bilibili
+  - RULE-SET, ai_custom, 🤖 AI
+  - RULE-SET, ai, 🤖 AI
+  - RULE-SET, GitHub_OCD_Domain, 📡 GitHub
+  - RULE-SET, Steam_OCD_Domain, 🚂 Steam
+  - RULE-SET, SteamCN_OCD_Domain, DIRECT
+  - RULE-SET, Netflix_OCD_Domain, 🎥 Netflix
+  - RULE-SET, Telegram_OCD_Domain, 📲 Telegram
+  - RULE-SET, Apple_OCD_Domain, 🍎 Apple
+  - RULE-SET, Microsoft_OCD_Domain, 🪟 Microsoft
+  - RULE-SET, Global_OCD_Domain, 🚀 节点选择
+  - RULE-SET, ChinaMax_OCD_Domain, DIRECT
+  - RULE-SET, Download_OCD_Domain, DIRECT
+  - RULE-SET, LAN_OCD_Domain, DIRECT
+  ### IP 类规则
+  - RULE-SET, YouTube_OCD_IP, 📹 YouTube,no-resolve
+  - RULE-SET, BiliBili_OCD_IP, 📺 Bilibili,no-resolve
+  - RULE-SET, Netflix_OCD_IP, 🎥 Netflix,no-resolve
+  - RULE-SET, Telegram_OCD_IP, 📲 Telegram,no-resolve
+  - RULE-SET, Apple_OCD_IP, 🍎 Apple,no-resolve
+  - RULE-SET, Global_OCD_IP, 🚀 节点选择,no-resolve
+  - RULE-SET, ChinaMax_OCD_IP, DIRECT,no-resolve
+  - RULE-SET, LAN_OCD_IP, DIRECT,no-resolve
+
+  - GEOIP,CN,DIRECT,no-resolve
+  - MATCH, 🐟 漏网之鱼

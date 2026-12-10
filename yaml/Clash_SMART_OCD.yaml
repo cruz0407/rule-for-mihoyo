@@ -1,7 +1,7 @@
 # mihomo 配置
-# 日期：2025-10-04
+# 原版日期：2025-10-04
 # 原作者：iKeLee
-# CRUZ修改
+# CRUZ 修改 / 2026-12-11
 port: 7890
 socks-port: 7891
 mixed-port: 7892
@@ -20,7 +20,6 @@ allow-lan: true
 mode: rule
 log-level: info
 ipv6: true
-udp: true
 
 # enable model auto update, the default is false
 lgbm-auto-update: true
@@ -29,7 +28,7 @@ lgbm-update-interval: 72
 # model update url
 lgbm-url: "https://github.com/vernesong/mihomo/releases/download/LightGBM-Model/Model-large.bin"
 
-external-controller: 0.0.0.0:9090
+external-controller: 127.0.0.1:9090
 # external-ui: ui
 # external-ui-url: 'https://github.com/MetaCubeX/metacubexd/archive/refs/heads/gh-pages.zip'
 
@@ -87,7 +86,7 @@ dns:
   enable: true
   cache-algorithm: arc
   prefer-h3: true
-  listen: 0.0.0.0:1053
+  listen: 127.0.0.1:1053
   ipv6: true
   respect-rules: true
   enhanced-mode: fake-ip
@@ -95,6 +94,11 @@ dns:
   fake-ip-filter-mode: blacklist
   fake-ip-filter:
   - "rule-set:fake-ip-filter"
+  - '+.lan'
+  - '+.local'
+  - '+.home.arpa'
+  - '*.msftconnecttest.com'
+  - '*.msftncsi.com'
   fallback:
   - https://1.1.1.1/dns-query   # Cloudflare
   - https://dns.google/dns-query   # Google
@@ -104,8 +108,8 @@ dns:
     ipcidr:
       - 240.0.0.0/4
   default-nameserver:
-    - 221.6.4.66
-    - 58.240.57.33
+    - 223.5.5.5
+    - 119.29.29.29
   proxy-server-nameserver:
     - https://doh.pub/dns-query
   nameserver:
@@ -113,13 +117,14 @@ dns:
     - https://dns.alidns.com/dns-query
 
 
-# 锚点 - 节点订阅的参数 [每小时更新一次订阅节点,每 6 秒一次健康检查]
+# 锚点 - 节点订阅的参数 [每 24 小时更新订阅,每 15 分钟健康检查]
 NodeParam: &NodeParam {type: http, interval: 86400, health-check: {enable: true, url: 'http://www.google.com/blank.html', interval: 900}}
 
 # 锚点 - 节点订阅
 proxy-providers: 
   Airport1:
     url: '机场链接1'
+    path: ./providers/Airport1.yaml
     <<: *NodeParam
 
 # 节点信息
@@ -133,37 +138,27 @@ FilterJP: &FilterJP '^(?=.*((?i)🇯🇵|日本|川日|东京|大阪|泉日|埼�
 FilterKR: &FilterKR '^(?=.*((?i)🇰🇷|韩国|韓|首尔|(\b(KR|KOR|Korea)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|福利|Anycast|🎮|(\b(GAME)\b))).*$'
 FilterSG: &FilterSG '^(?=.*((?i)🇸🇬|新加坡|广新|狮|(\b(SG|SGP|Singapore)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|福利|Anycast|🎮|(\b(GAME)\b))).*$'
 FilterUS: &FilterUS '^(?=.*((?i)🇺🇸|美国|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|(\b(US|USA|United States)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|福利|Anycast|🎮|(\b(GAME)\b))).*$'
-FilterGame: &FilterGame '^(?=.*((?i)游戏|🎮|(\b(GAME)(\d+)?\b)))(?!.*((?i)回国|校园)).*$'
 FilterAll: &FilterAll '^(?=.*(.))(?!.*((?i)群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|超时|收藏|福利|邀请|好友|(\b(USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author)(\d+)?\b|(\d{4}-\d{2}-\d{2}|\dG)))).*$'
 
 # 策略组参数锚点
-# 锚点 - 时延优选参数 [每 6 秒一次惰性健康检查,容差 20ms,时延超过 2 秒判定为失败,失败 3 次则自动触发健康检查]
-UrlTest: &UrlTest {type: url-test, interval: 6, tolerance: 20, lazy: true, url: 'http://www.google.com/blank.html', disable-udp: false, timeout: 2000, max-failed-times: 3, hidden: true, include-all-providers: true}
-# 锚点 - 故障转移参数 [每 6 秒一次惰性健康检查,时延超过 2 秒判定为失败,失败 3 次则自动触发健康检查]
-FallBack: &FallBack {type: fallback, interval: 6, lazy: true, url: 'http://www.google.com/blank.html', disable-udp: false, timeout: 2000, max-failed-times: 3, hidden: true, include-all-providers: true}
-# 锚点 - 负载均衡参数 [每 6 秒一次惰性健康检查,时延超过 2 秒判定为失败,失败 3 次则自动触发健康检查]
-LoadBalance: &LoadBalance {type: load-balance, interval: 6, lazy: true, url: 'http://www.google.com/blank.html', disable-udp: false, strategy: consistent-hashing, timeout: 2000, max-failed-times: 3, hidden: true, include-all-providers: true}
-# 锚点 - 智选参数 [每 30 秒一次惰性健康检查,时延超过 2 秒判定为失败,失败 3 次则自动触发健康检查]
+# 锚点 - 智选参数 [mihomo: policy-priority >1 提高优先级，<1 降权；此处 0.4/0.65 为降权]
 Smartselect: &Smartselect {type: smart, policy-priority: "福利:0.4;Anycast:0.65", uselightgbm: true, collectdata: false, include-all: true,prefer-asn: true, interval: 1800}
-# 锚点 - 规则参数 [每小时更新一次订阅规则,更新规则时使用直连策略]
 
 
 # 策略组
 proxy-groups: 
   - {name: 🚀 节点选择, type: select, proxies: [⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选,🔧 手动选择]}
   - {name: 📹 YouTube, type: select, proxies: [🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
-  - {name: 📺 Bilibili, type: select, proxies: [🎯 直连,⏱香港智选,⏱台湾智选]}
+  - {name: 📺 Bilibili, type: select, proxies: [DIRECT,⏱香港智选,⏱台湾智选]}
   - {name: 🎥 Netflix, type: select, proxies: [🚀 节点选择,🔧 手动选择,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
   - {name: 🤖 AI, type: select, proxies: [⏱美国智选,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选]}
-  - {name: 🚂 Steam, type: select, proxies: [🚀 节点选择,🎯 直连,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 🚂 Steam, type: select, proxies: [🚀 节点选择,DIRECT,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
   - {name: 📲 Telegram, type: select, proxies: [🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
   - {name: 📡 GitHub, type: select, proxies: [⏱美国智选,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选]}
-  - {name: 🎵 TikTok, type: select, proxies: [🎯 直连,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
-  - {name: 🍎 Apple, type: select, proxies: [🎯 直连,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
-  - {name: 🪟 Microsoft, type: select, proxies: [🎯 直连,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
-  - {name: 🚫 广告拦截, type: select, proxies: [REJECT,🎯 直连]}
-  - {name: 🐟 漏网之鱼, type: fallback, proxies: [🚀 节点选择,🎯 直连,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
-  - {name: 🎯 直连, type: select, proxies: [DIRECT]}  
+  - {name: 🍎 Apple, type: select, proxies: [DIRECT,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 🪟 Microsoft, type: select, proxies: [DIRECT,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 🚫 广告拦截, type: select, proxies: [REJECT,DIRECT]}
+  - {name: 🐟 漏网之鱼, type: select, proxies: [🚀 节点选择,DIRECT,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
   - {name: 🔧 手动选择, type: select, include-all-providers: true, filter: *FilterAll}
 # 智选策略组
   - {name: ⏱香港智选, <<: *Smartselect, filter: *FilterHK}
@@ -176,7 +171,6 @@ proxy-groups:
 
 # 订阅规则
 rule-anchor:
-  RuleProviders: &RuleProviders {type: http, behavior: classical, interval: 3600, format: yaml}
   domain: &domain {type: http, interval: 3600, behavior: domain, format: text}
   mrsdomain: &mrsdomain {type: http, interval: 86400, behavior: domain, format: mrs}
   mrsipcidr: &mrsipcidr {type: http, interval: 86400, behavior: ipcidr, format: mrs}
@@ -236,15 +230,18 @@ rule-providers:
     url: "https://github.com/DustinWin/ruleset_geodata/releases/download/mihomo-ruleset/ai.mrs"
     interval: 86400
 
+  ai_custom:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rules/ai_custom.yaml
+    url: "https://github.com/cruz0407/rule-for-mihoyo/raw/refs/heads/main/ai_custom.yaml"
+    interval: 86400
+
   GitHub_OCD_Domain:
     <<: *mrsdomain
     path: './rules/GitHub_OCD_Domain.mrs'
     url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/GitHub/GitHub_OCD_Domain.mrs'
-
-  TikTok_OCD_Domain:
-    <<: *mrsdomain
-    path: './rules/TikTok_OCD_Domain.mrs'
-    url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/TikTok/TikTok_OCD_Domain.mrs'
 
   Steam_OCD_Domain:
     <<: *mrsdomain
@@ -330,24 +327,24 @@ rule-providers:
 # 规则指向
 rules:
   ### 非 IP 类规则
-  - RULE-SET, Directforown, 🎯 直连
-  - RULE-SET, Direct_OCD_Domain, 🎯 直连
+  - RULE-SET, Directforown, DIRECT
+  - RULE-SET, Direct_OCD_Domain, DIRECT
   - RULE-SET, anti-ad_Domain, 🚫 广告拦截
   - RULE-SET, YouTube_OCD_Domain, 📹 YouTube
   - RULE-SET, BiliBili_OCD_Domain, 📺 Bilibili
+  - RULE-SET, ai_custom, 🤖 AI
   - RULE-SET, ai, 🤖 AI
   - RULE-SET, GitHub_OCD_Domain, 📡 GitHub
-  - RULE-SET, TikTok_OCD_Domain, 🎵 TikTok
   - RULE-SET, Steam_OCD_Domain, 🚂 Steam
-  - RULE-SET, SteamCN_OCD_Domain, 🎯 直连
+  - RULE-SET, SteamCN_OCD_Domain, DIRECT
   - RULE-SET, Netflix_OCD_Domain, 🎥 Netflix
   - RULE-SET, Telegram_OCD_Domain, 📲 Telegram
   - RULE-SET, Apple_OCD_Domain, 🍎 Apple
   - RULE-SET, Microsoft_OCD_Domain, 🪟 Microsoft
   - RULE-SET, Global_OCD_Domain, 🚀 节点选择
-  - RULE-SET, ChinaMax_OCD_Domain, 🎯 直连
-  - RULE-SET, Download_OCD_Domain, 🎯 直连
-  - RULE-SET, LAN_OCD_Domain, 🎯 直连
+  - RULE-SET, ChinaMax_OCD_Domain, DIRECT
+  - RULE-SET, Download_OCD_Domain, DIRECT
+  - RULE-SET, LAN_OCD_Domain, DIRECT
   ### IP 类规则
   - RULE-SET, YouTube_OCD_IP, 📹 YouTube,no-resolve
   - RULE-SET, BiliBili_OCD_IP, 📺 Bilibili,no-resolve
@@ -355,8 +352,8 @@ rules:
   - RULE-SET, Telegram_OCD_IP, 📲 Telegram,no-resolve
   - RULE-SET, Apple_OCD_IP, 🍎 Apple,no-resolve
   - RULE-SET, Global_OCD_IP, 🚀 节点选择,no-resolve
-  - RULE-SET, ChinaMax_OCD_IP, 🎯 直连,no-resolve
-  - RULE-SET, LAN_OCD_IP, 🎯 直连,no-resolve
+  - RULE-SET, ChinaMax_OCD_IP, DIRECT,no-resolve
+  - RULE-SET, LAN_OCD_IP, DIRECT,no-resolve
 
-  - GEOIP,CN,🎯 直连,no-resolve
+  - GEOIP,CN,DIRECT,no-resolve
   - MATCH, 🐟 漏网之鱼
