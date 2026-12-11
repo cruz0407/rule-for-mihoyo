@@ -286,5 +286,5 @@ rules:
   - RULE-SET, ChinaMax_OCD_IP, DIRECT,no-resolve
   - RULE-SET, LAN_OCD_IP, DIRECT,no-resolve
 
-  - GEOIP,CN,DIRECT
+  - GEOIP,CN,DIRECT,no-resolve
   - MATCH, 🐟 漏网之鱼

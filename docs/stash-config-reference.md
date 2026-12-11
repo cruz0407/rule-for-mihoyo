@@ -91,7 +91,7 @@ Rule-Hub 生成器自身能解析锚点，但它导出的 Stash 配置是展开�
 - `🐟 漏网之鱼` 为 `select`：默认第一个 `🚀 节点选择`（其默认 `⏱全球智选` 是 smart，仍有自动选路），可手动切到 `DIRECT`。`MATCH` 与组类型无关，任何类型都能接住未匹配流量。
 - 接线 `ai_custom.yaml` → `RULE-SET, ai_custom, 🤖 AI`（`+.micuapi.ai`）。`emby_own.yaml`/`emby_own_suger` 暂未接线。
 - 新增 `games` 规则集（DustinWin）→ `🎮 游戏平台` select（默认 `DIRECT`，可切 `🚀 节点选择`）；未加 `games-cn` 与 `google-cn`。
-- CN 分流：`Global` 之后、`ChinaMax` 之前加 `GEOSITE,cn,DIRECT`（补长尾，不改 Global 优先级）；`GEOIP,CN` 去掉 `no-resolve`，允许未匹配域名解析后判定 CN。
+- CN 分流：`Global` 之后、`ChinaMax` 之前加 `GEOSITE,cn,DIRECT`（补长尾，不改 Global 优先级）；`GEOIP,CN` 保留 `no-resolve`。
 - DNS：`follow-rule: true` 已开启（官方默认建议关闭，开启后 DNS 走代理，需留意 CDN 就近调度与递归问题）；`default-nameserver` 改为 223.5.5.5 / 119.29.29.29；`fake-ip-filter` 加静态兜底。
 - `Airport1` 加 `path: ./providers/Airport1.yaml`；机场 URL 仍是占位 `机场链接1`。
 - 锚点暂未展开（等实际导入结果）。
@@ -101,7 +101,7 @@ Rule-Hub 生成器自身能解析锚点，但它导出的 Stash 配置是展开�
 - 保留 mihomo 专有字段（`tun`/`sniffer`/`listeners`/`geox-url`/`lgbm-*`/smart 参数等）与 `policy-priority`（mihomo 中 `>1` 提高优先级，`0.4/0.65` 是降权，方向正确）。
 - 删除死锚点/死组与 TikTok 分流；`🎯 直连` 引用改为 `DIRECT`；`🐟 漏网之鱼` 改 `select`。
 - 同步新增 `games` 规则集与 `🎮 游戏平台` 组。
-- CN 分流：`GEOSITE,cn,DIRECT` 放在 Global 之后、ChinaMax 之前；`GEOIP,CN` 去掉 `no-resolve`。
+- CN 分流：`GEOSITE,cn,DIRECT` 放在 Global 之后、ChinaMax 之前；`GEOIP,CN` 保留 `no-resolve`。
 - 接线 `ai_custom`；`Airport1` 加 `path`。
 - `external-controller` 与 `dns.listen` 改绑 `127.0.0.1`；`default-nameserver` 改公共 DNS；`fake-ip-filter` 加静态兜底。
 - 删除顶层 `udp`（mihomo 无此配置项；`listeners` 内的 `udp: true` 保留）。
