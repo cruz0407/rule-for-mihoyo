@@ -73,6 +73,7 @@ proxy-groups:
   - {name: 🎥 Netflix, type: select, proxies: [🚀 节点选择,🔧 手动选择,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
   - {name: 🤖 AI, type: select, proxies: [⏱美国智选,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选]}
   - {name: 🚂 Steam, type: select, proxies: [🚀 节点选择,DIRECT,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
+  - {name: 🎮 游戏平台, type: select, proxies: [DIRECT,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
   - {name: 📲 Telegram, type: select, proxies: [🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
   - {name: 📡 GitHub, type: select, proxies: [⏱美国智选,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选]}
   - {name: 🍎 Apple, type: select, proxies: [DIRECT,🚀 节点选择,⏱全球智选,⏱香港智选,⏱台湾智选,⏱日本智选,⏱韩国智选,⏱新加坡智选,⏱美国智选]}
@@ -173,6 +174,14 @@ rule-providers:
     path: './rules/SteamCN_OCD_Domain.mrs'
     url: 'https://github.com/cruz0407/Rule-for-OCD/raw/refs/heads/master/rule/Clash/SteamCN/SteamCN_OCD_Domain.mrs'
 
+  games:
+    type: http
+    behavior: domain
+    format: mrs
+    path: ./rules/games.mrs
+    url: "https://github.com/DustinWin/ruleset_geodata/releases/download/mihomo-ruleset/games.mrs"
+    interval: 86400
+
   Netflix_OCD_Domain:
     <<: *mrsdomain
     path: './rules/Netflix_OCD_Domain.mrs'
@@ -257,11 +266,13 @@ rules:
   - RULE-SET, GitHub_OCD_Domain, 📡 GitHub
   - RULE-SET, Steam_OCD_Domain, 🚂 Steam
   - RULE-SET, SteamCN_OCD_Domain, DIRECT
+  - RULE-SET, games, 🎮 游戏平台
   - RULE-SET, Netflix_OCD_Domain, 🎥 Netflix
   - RULE-SET, Telegram_OCD_Domain, 📲 Telegram
   - RULE-SET, Apple_OCD_Domain, 🍎 Apple
   - RULE-SET, Microsoft_OCD_Domain, 🪟 Microsoft
   - RULE-SET, Global_OCD_Domain, 🚀 节点选择
+  - GEOSITE,cn,DIRECT
   - RULE-SET, ChinaMax_OCD_Domain, DIRECT
   - RULE-SET, Download_OCD_Domain, DIRECT
   - RULE-SET, LAN_OCD_Domain, DIRECT
@@ -275,5 +286,5 @@ rules:
   - RULE-SET, ChinaMax_OCD_IP, DIRECT,no-resolve
   - RULE-SET, LAN_OCD_IP, DIRECT,no-resolve
 
-  - GEOIP,CN,DIRECT,no-resolve
+  - GEOIP,CN,DIRECT
   - MATCH, 🐟 漏网之鱼
