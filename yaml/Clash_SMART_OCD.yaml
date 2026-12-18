@@ -172,7 +172,7 @@ proxy-groups:
 
 # 订阅规则
 rule-anchor:
-  domain: &domain {type: http, interval: 3600, behavior: domain, format: text}
+  domain: &_domain {type: http, interval: 3600, behavior: domain, format: text}
   mrsdomain: &mrsdomain {type: http, interval: 86400, behavior: domain, format: mrs}
   mrsipcidr: &mrsipcidr {type: http, interval: 86400, behavior: ipcidr, format: mrs}
 

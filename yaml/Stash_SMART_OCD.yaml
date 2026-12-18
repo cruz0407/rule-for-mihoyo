@@ -92,7 +92,7 @@ proxy-groups:
 
 # 订阅规则
 rule-anchor:
-  domain: &domain {type: http, interval: 3600, behavior: domain, format: text}
+  domain: &_domain {type: http, interval: 3600, behavior: domain, format: text}
   mrsdomain: &mrsdomain {type: http, interval: 86400, behavior: domain, format: mrs}
   mrsipcidr: &mrsipcidr {type: http, interval: 86400, behavior: ipcidr, format: mrs}
 
@@ -288,3 +288,17 @@ rules:
 
   - GEOIP,CN,DIRECT
   - MATCH, 🐟 漏网之鱼
+
+# 事件脚本：按 Wi-Fi SSID 自动切换 直连/规则 模式（仅 Stash 支持）
+# SSID 不写在这里：在 Stash App 的本地覆写里设置 argument，详见 docs/stash-ssid-setup.md
+event:
+  script:
+    - name: on-network-changed
+      event: network-changed
+      argument: '' # 留空；覆写示例：argument: 'HomeWiFi_5G,HomeWiFi_2.4G'
+      timeout: 30
+
+script-providers:
+  on-network-changed:
+    url: https://raw.githubusercontent.com/cruz0407/rule-for-mihoyo/main/stash/network-changed.js # yamllint disable-line rule:line-length
+    interval: 86400

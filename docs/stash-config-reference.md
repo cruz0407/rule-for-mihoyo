@@ -93,6 +93,7 @@ Rule-Hub 生成器自身能解析锚点，但它导出的 Stash 配置是展开�
 - 新增 `games` 规则集（DustinWin）→ `🎮 游戏平台` select（默认 `DIRECT`，可切 `🚀 节点选择`）；未加 `games-cn` 与 `google-cn`。
 - CN 分流：`Global` 之后、`ChinaMax` 之前加 `GEOSITE,cn,DIRECT`（补长尾，不改 Global 优先级）；末尾 `GEOIP,CN,DIRECT` 不带 `no-resolve` 兜底（未匹配域名解析判 CN → DIRECT，否则落 `MATCH` 走代理），其余 IP 规则保留 `no-resolve`。
 - DNS：`follow-rule: true` 已开启（官方默认建议关闭，开启后 DNS 走代理，需留意 CDN 就近调度与递归问题）；`default-nameserver` 改为 223.5.5.5 / 119.29.29.29；`fake-ip-filter` 加静态兜底。
+- 事件脚本（仅 Stash 版）：`network-changed` 按 SSID 自动切 direct/rule（在家直连、隧道不断、改写照常）；SSID 入口在 App 本地覆写的 `argument`，见 `docs/stash-ssid-setup.md`。
 - `Airport1` 加 `path: ./providers/Airport1.yaml`；机场 URL 仍是占位 `机场链接1`。
 - 锚点暂未展开（等实际导入结果）。
 
