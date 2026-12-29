@@ -93,7 +93,7 @@ Rule-Hub 生成器自身能解析锚点，但它导出的 Stash 配置是展开�
 - 新增 `games` 规则集（DustinWin）→ `🎮 游戏平台` select（默认 `DIRECT`，可切 `🚀 节点选择`）；未加 `games-cn` 与 `google-cn`。
 - CN 分流：`Global` 之后、`ChinaMax` 之前加 `GEOSITE,cn,DIRECT`（补长尾，不改 Global 优先级）；末尾 `GEOIP,CN,DIRECT` 不带 `no-resolve` 兜底（未匹配域名解析判 CN → DIRECT，否则落 `MATCH` 走代理），其余 IP 规则保留 `no-resolve`。
 - DNS：`follow-rule: true` 已开启（官方默认建议关闭，开启后 DNS 走代理，需留意 CDN 就近调度与递归问题）；`default-nameserver` 改为 223.5.5.5 / 119.29.29.29；`fake-ip-filter` 加静态兜底。
-- DNS 分流：Stash 没有 mihomo 的 `direct-nameserver`，无法在判定直连后重新解析；配置用 `nameserver-policy` 按 `rules` 中域名规则集的顺序做近似：代理规则集（YouTube/AI/Steam/GitHub/Netflix/Telegram/Global 等）用境外 DoH，直连规则集及默认用国内 DoH（`doh.pub` + IP 形式 `https://223.5.5.5/dns-query`），并用 `geosite:geolocation-!cn` 兜底境外域名。无 `fallback`。`GEOIP,CN` 判定和手动切换策略组不会动态改变 DNS；`dns.alidns.com` 会被 `MyBlockAds` 规则 `REJECT-DROP`，因此国内 DoH 改用阿里 IP 端点。
+- DNS 分流（试验）：在配置中加入 mihomo 同名的 `direct-nameserver`（`doh.pub` + IP 形式 `https://223.5.5.5/dns-query`）和 `direct-nameserver-follow-policy: true`，默认 `nameserver` 改为境外 DoH；官方文档未列出这两个字段，实际是否被 Stash 内核识别需实测。`nameserver-policy` 保留直连/中国规则集、`geosite:cn`、`+.cn`、`+.snssdk.com` 走国内 DNS 作为规则匹配阶段的兜底；无 `fallback`。若 `direct-nameserver` 被忽略，Apple/Microsoft/游戏组直连或 `GEOIP,CN` 兜底直连的域名会走境外默认 DNS；若生效，则判定直连后再用国内 DNS 解析。`dns.alidns.com` 会被 `MyBlockAds` 规则 `REJECT-DROP`，因此国内 DoH 改用阿里 IP 端点。
 - 事件脚本（仅 Stash 版）：`network-changed` 按 SSID 自动切 direct/rule（在家直连、隧道不断、改写照常）；SSID 入口在 App 本地覆写的 `argument`，见 `docs/stash-ssid-setup.md`。
 - `Airport1` 加 `path: ./providers/Airport1.yaml`；机场 URL 仍是占位 `机场链接1`。
 - 锚点暂未展开（等实际导入结果）。

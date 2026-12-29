@@ -24,16 +24,20 @@ dns:
     - 119.29.29.29
   proxy-server-nameserver:
     - https://doh.pub/dns-query
-  # 国内 DNS（直连、GEOIP CN、默认）；用 IP 形式的 AliDNS 避免被域名拦截规则误伤
+  # 默认/代理方向用境外 DNS
   nameserver:
+    - https://1.1.1.1/dns-query
+    - https://dns.google/dns-query
+  # mihomo 的 direct-nameserver 同名配置：判定直连后用国内 DNS 重新解析。
+  # 这是试验性配置；Stash 官方文档未列出，但用户要求实测它是否被内核接受。
+  direct-nameserver:
     - https://doh.pub/dns-query
     - https://223.5.5.5/dns-query
-  # Stash 不支持 mihomo 的 direct-nameserver，无法在判定直连后重新解析；
-  # 这里用 nameserver-policy 按域名规则集模拟“直连走国内、代理走国外”。
-  # 条目顺序与 rules 的域名规则顺序一致；命中代理规则集的域名用国外 DNS，
-  # 未列出的域名（包括直连规则、GEOIP,CN 和 MATCH 之前的未知域名）沿用上面的国内 nameserver。
-  # 以下代理/直连映射按当前分组选择写入（Apple/Microsoft/Bilibili/游戏平台=DIRECT，Steam=代理）；
-  # Stash 无法随分组切换自动改 DNS，切换后需手动调整对应规则集。
+  direct-nameserver-follow-policy: true
+  # 规则匹配阶段的直连/中国域名优先走国内 DNS；即使 direct-nameserver 被忽略，
+  # 这些域名也不会因默认境外 DNS 而解析到错误 IP。
+  # 未列出的域名（例如 Apple/Microsoft/游戏组直连，或 GEOIP,CN 兜底直连）：
+  # 若 Stash 支持 direct-nameserver，会按直连结果用国内 DNS；否则走上面的境外 nameserver。
   nameserver-policy:
     'rule-set:Directforown':
       - https://doh.pub/dns-query
@@ -41,48 +45,9 @@ dns:
     'rule-set:Direct_OCD_Domain':
       - https://doh.pub/dns-query
       - https://223.5.5.5/dns-query
-    'rule-set:anti-ad_Domain':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'rule-set:YouTube_OCD_Domain':
-      - https://1.1.1.1/dns-query
-      - https://dns.google/dns-query
-    'rule-set:BiliBili_OCD_Domain':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'rule-set:ai_custom':
-      - https://1.1.1.1/dns-query
-      - https://dns.google/dns-query
-    'rule-set:ai':
-      - https://1.1.1.1/dns-query
-      - https://dns.google/dns-query
-    'rule-set:GitHub_OCD_Domain':
-      - https://1.1.1.1/dns-query
-      - https://dns.google/dns-query
-    'rule-set:Steam_OCD_Domain':
-      - https://1.1.1.1/dns-query
-      - https://dns.google/dns-query
     'rule-set:SteamCN_OCD_Domain':
       - https://doh.pub/dns-query
       - https://223.5.5.5/dns-query
-    'rule-set:games':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'rule-set:Netflix_OCD_Domain':
-      - https://1.1.1.1/dns-query
-      - https://dns.google/dns-query
-    'rule-set:Telegram_OCD_Domain':
-      - https://1.1.1.1/dns-query
-      - https://dns.google/dns-query
-    'rule-set:Apple_OCD_Domain':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'rule-set:Microsoft_OCD_Domain':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'rule-set:Global_OCD_Domain':
-      - https://1.1.1.1/dns-query
-      - https://dns.google/dns-query
     'geosite:cn':
       - https://doh.pub/dns-query
       - https://223.5.5.5/dns-query
@@ -95,9 +60,12 @@ dns:
     'rule-set:LAN_OCD_Domain':
       - https://doh.pub/dns-query
       - https://223.5.5.5/dns-query
-    'geosite:geolocation-!cn':
-      - https://1.1.1.1/dns-query
-      - https://dns.google/dns-query
+    '+.cn':
+      - https://doh.pub/dns-query
+      - https://223.5.5.5/dns-query
+    '+.snssdk.com':
+      - https://doh.pub/dns-query
+      - https://223.5.5.5/dns-query
 
 
 # 锚点 - 节点订阅的参数 [每 24 小时更新订阅,每 15 分钟健康检查]
