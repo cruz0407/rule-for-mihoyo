@@ -8,7 +8,7 @@ ipv6: true
 # DNS模块
 dns:
   enable: true
-  follow-rule: true
+  follow-rule: false
   ipv6: true
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
