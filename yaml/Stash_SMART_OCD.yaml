@@ -19,53 +19,22 @@ dns:
   - '+.home.arpa'
   - '*.msftconnecttest.com'
   - '*.msftncsi.com'
+  fallback:
+  - https://1.1.1.1/dns-query   # Cloudflare
+  - https://dns.google/dns-query   # Google
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+    ipcidr:
+      - 240.0.0.0/4
   default-nameserver:
     - 223.5.5.5
     - 119.29.29.29
   proxy-server-nameserver:
     - https://doh.pub/dns-query
-  # 默认/代理方向用境外 DNS
   nameserver:
-    - https://1.1.1.1/dns-query
-    - https://dns.google/dns-query
-  # mihomo 的 direct-nameserver 同名配置：判定直连后用国内 DNS 重新解析。
-  # 这是试验性配置；Stash 官方文档未列出，但用户要求实测它是否被内核接受。
-  direct-nameserver:
     - https://doh.pub/dns-query
-    - https://223.5.5.5/dns-query
-  direct-nameserver-follow-policy: true
-  # 规则匹配阶段的直连/中国域名优先走国内 DNS；即使 direct-nameserver 被忽略，
-  # 这些域名也不会因默认境外 DNS 而解析到错误 IP。
-  # 未列出的域名（例如 Apple/Microsoft/游戏组直连，或 GEOIP,CN 兜底直连）：
-  # 若 Stash 支持 direct-nameserver，会按直连结果用国内 DNS；否则走上面的境外 nameserver。
-  nameserver-policy:
-    'rule-set:Directforown':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'rule-set:Direct_OCD_Domain':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'rule-set:SteamCN_OCD_Domain':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'geosite:cn':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'rule-set:ChinaMax_OCD_Domain':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'rule-set:Download_OCD_Domain':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    'rule-set:LAN_OCD_Domain':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    '+.cn':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
-    '+.snssdk.com':
-      - https://doh.pub/dns-query
-      - https://223.5.5.5/dns-query
+    - https://dns.alidns.com/dns-query
 
 
 # 锚点 - 节点订阅的参数 [每 24 小时更新订阅,每 15 分钟健康检查]
